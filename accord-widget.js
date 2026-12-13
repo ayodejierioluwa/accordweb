@@ -6,6 +6,18 @@
 (() => {
   const scriptEl = document.currentScript;
   const manifestHref = scriptEl?.getAttribute("data-manifest") || "./agent-manifest.json";
+  const rawAccordAttr = scriptEl?.getAttribute("data-accord-url");
+  let accordUrl = new URL("./index.html", scriptEl?.src || window.location.href).href;
+  if (rawAccordAttr) {
+    try {
+      const candidate = new URL(rawAccordAttr, window.location.href);
+      if (candidate.protocol === "https:" || candidate.protocol === "http:") {
+        accordUrl = candidate.href;
+      }
+    } catch {
+      // Fall back to default same-origin AccordWeb URL
+    }
+  }
 
   const host = document.createElement("div");
   host.id = "accordweb-community-widget-host";
@@ -65,6 +77,19 @@
       color: #34d399;
       font-size: 11px;
     }
+    .aw-link {
+      display: block;
+      margin-top: 10px;
+      padding: 7px 10px;
+      border-radius: 8px;
+      background: #f8fafc;
+      color: #0f172a;
+      font-size: 12px;
+      font-weight: 600;
+      text-align: center;
+      text-decoration: none;
+    }
+    .aw-link:hover { opacity: 0.92; }
   `;
   shadow.appendChild(style);
 
@@ -89,7 +114,19 @@
   badge.className = "aw-badge";
   badge.textContent = "BYOK + Consent Gated";
 
-  drawer.append(title, lineNetwork, lineTools, badge);
+  const actionLink = document.createElement("a");
+  actionLink.className = "aw-link";
+  actionLink.href = accordUrl;
+  actionLink.textContent = "Open AccordWeb Negotiation →";
+  const sameOrigin = new URL(accordUrl).origin === window.location.origin;
+  if (sameOrigin) {
+    actionLink.target = "_self";
+  } else {
+    actionLink.target = "_blank";
+    actionLink.rel = "noopener noreferrer";
+  }
+
+  drawer.append(title, lineNetwork, lineTools, badge, actionLink);
 
   const pill = document.createElement("button");
   pill.type = "button";
@@ -131,3 +168,4 @@
     mount();
   }
 })();
+
