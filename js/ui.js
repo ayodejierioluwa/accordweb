@@ -1,6 +1,7 @@
 /**
  * AccordWeb Editorial UI Controller.
- * Zero innerHTML: all dynamic text renders safely via createElement + textContent.
+ * Single-document layout with one contextual next action, clean modals,
+ * and zero innerHTML (all dynamic nodes created safely with textContent).
  */
 
 import { defaultAppState } from "./app-state.js";
@@ -37,17 +38,17 @@ function clearNode(node) {
   }
 }
 
-function makeKvBox(label, value, mono = false) {
-  const box = document.createElement("div");
-  box.className = "kv-box";
+function makeKvRow(label, value, mono = false) {
+  const row = document.createElement("div");
+  row.className = "kv-row";
   const lbl = document.createElement("span");
   lbl.className = "kv-label";
   lbl.textContent = label;
   const val = document.createElement("div");
   if (mono) val.className = "mono";
   val.textContent = value;
-  box.append(lbl, val);
-  return box;
+  row.append(lbl, val);
+  return row;
 }
 
 class ModalManager {
@@ -57,7 +58,6 @@ class ModalManager {
     this.bodyEl = el("modalBody");
     this.footerEl = el("modalFooter");
     this.activeResolve = null;
-
     el("modalCloseBtn").addEventListener("click", () => this.close(false));
   }
 
@@ -68,19 +68,19 @@ class ModalManager {
       clearNode(this.bodyEl);
       clearNode(this.footerEl);
       renderBody(this.bodyEl);
-      for (const btnSpec of buttons) {
-        const b = document.createElement("button");
-        b.type = "button";
-        b.className = btnSpec.className || "btn btn-subtle";
-        b.textContent = btnSpec.label;
-        b.addEventListener("click", () => {
-          if (btnSpec.onClick) {
-            const stayOpen = btnSpec.onClick() === false;
+      for (const spec of buttons) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = spec.className || "primary-btn btn-secondary";
+        btn.textContent = spec.label;
+        btn.addEventListener("click", () => {
+          if (spec.onClick) {
+            const stayOpen = spec.onClick() === false;
             if (stayOpen) return;
           }
-          this.close(btnSpec.result);
+          this.close(spec.result);
         });
-        this.footerEl.appendChild(b);
+        this.footerEl.appendChild(btn);
       }
       this.backdrop.classList.remove("hidden");
     });
@@ -89,241 +89,18 @@ class ModalManager {
   close(result) {
     this.backdrop.classList.add("hidden");
     if (this.activeResolve) {
-      const fn = this.activeResolve;
+      const done = this.activeResolve;
       this.activeResolve = null;
-      fn(result);
+      done(result);
     }
   }
 }
 
 const modal = new ModalManager();
 
-function appendChatMessage(role, text) {
-  const feed = el("chatFeed");
-  const msg = document.createElement("div");
-  msg.className = `chat-msg ${role === "user" ? "user" : "agent"}`;
-  const roleEl = document.createElement("span");
-  roleEl.className = "chat-role";
-  roleEl.textContent = role === "user" ? "Visitor" : "accord_guardian";
-  const bodyEl = document.createElement("div");
-  bodyEl.textContent = text;
-  msg.append(roleEl, bodyEl);
-  feed.appendChild(msg);
-  feed.scrollTop = feed.scrollHeight;
-}
-
-function renderClauses(state) {
-  const list = el("clauseList");
-  clearNode(list);
-  const snap = state.getState();
-  el("docMetaLabel").textContent = `${snap.clauses.length} clauses • Effective ${snap.effectiveDate}`;
-
-  for (const clause of snap.clauses) {
-    const card = document.createElement("article");
-    card.className = `clause-card status-${clause.status}`;
-
-    const head = document.createElement("div");
-    head.className = "clause-head";
-
-    const titleWrap = document.createElement("div");
-    const cid = document.createElement("span");
-    cid.className = "clause-id";
-    cid.textContent = clause.id;
-    const ctitle = document.createElement("span");
-    ctitle.className = "clause-title";
-    ctitle.textContent = clause.title;
-    titleWrap.append(cid, ctitle);
-
-    const chip = document.createElement("span");
-    chip.className = "status-chip";
-    if (clause.status === "conflict") {
-      chip.classList.add("chip-conflict");
-      chip.textContent = "Conflict";
-    } else if (clause.status === "agreed") {
-      chip.classList.add("chip-agreed");
-      chip.textContent = "Redline Agreed";
-    } else if (clause.status === "non_negotiable" || clause.status === "refused") {
-      chip.classList.add("chip-amber");
-      chip.textContent = clause.status === "refused" ? "Refused (Statutory)" : "Non-Negotiable";
-    } else if (clause.status === "compliant") {
-      chip.classList.add("chip-agreed");
-      chip.textContent = "Compliant";
-    } else {
-      chip.classList.add("chip-muted");
-      chip.textContent = "Unscanned";
-    }
-
-    head.append(titleWrap, chip);
-    card.appendChild(head);
-
-    const orig = document.createElement("p");
-    orig.className = `clause-original${clause.status === "agreed" ? " struck" : ""}`;
-    orig.textContent = clause.originalText;
-    card.appendChild(orig);
-
-    if (clause.status === "agreed" && clause.agreedAmendment) {
-      const amend = document.createElement("div");
-      amend.className = "clause-amendment";
-      amend.textContent = clause.agreedAmendment;
-      card.appendChild(amend);
-    }
-
-    const noteText = clause.status === "agreed" || clause.status === "non_negotiable" || clause.status === "refused"
-      ? clause.negotiatedRationale
-      : clause.auditNote;
-    if (noteText) {
-      const note = document.createElement("p");
-      note.className = "clause-note";
-      note.textContent = noteText;
-      card.appendChild(note);
-    }
-
-    list.appendChild(card);
-  }
-}
-
-function renderMandate(state) {
-  const list = el("mandateList");
-  clearNode(list);
-  const snap = state.getState();
-  el("mandateCountBadge").textContent = `${snap.enabledMandateRules.length} rules active`;
-
-  for (const rule of snap.mandate) {
-    const labelEl = document.createElement("label");
-    labelEl.className = "mandate-item";
-
-    const cb = document.createElement("input");
-    cb.type = "checkbox";
-    cb.checked = rule.enabled;
-    cb.addEventListener("change", () => {
-      state.toggleRule(rule.id, cb.checked);
-    });
-
-    const textWrap = document.createElement("div");
-    const title = document.createElement("span");
-    title.className = "mandate-label";
-    title.textContent = rule.label;
-    const desc = document.createElement("span");
-    desc.className = "mandate-desc";
-    desc.textContent = rule.description;
-    textWrap.append(title, desc);
-
-    labelEl.append(cb, textWrap);
-    list.appendChild(labelEl);
-  }
-}
-
-function renderReceipt(state) {
-  const chip = el("receiptStatusChip");
-  const summary = el("receiptSummaryText");
-  const hashRow = el("receiptHashRow");
-  const actionRow = el("receiptActionRow");
-  const receipt = state.activeReceipt;
-
-  if (!receipt) {
-    chip.className = "status-chip chip-muted";
-    chip.textContent = "Not Signed";
-    summary.textContent =
-      "Complete Audit + Peer Negotiation, then sign behind browser confirmation to mint a SHA-256 + ECDSA P-256 receipt.";
-    hashRow.classList.add("hidden");
-    actionRow.classList.add("hidden");
-  } else {
-    chip.className = "status-chip chip-agreed";
-    chip.textContent = `Signed • ${receipt.receipt_id}`;
-    summary.textContent = `${receipt.payload.agreed_amendments.length} agreed redlines cryptographically signed at ${receipt.issued_at} (${receipt.algorithm}).`;
-    hashRow.textContent = `SHA-256: ${receipt.sha256}`;
-    hashRow.classList.remove("hidden");
-    actionRow.classList.remove("hidden");
-  }
-
-  const vaultList = el("vaultList");
-  clearNode(vaultList);
-  if (!state.receipts.length) {
-    const empty = document.createElement("p");
-    empty.className = "panel-intro";
-    empty.textContent = "No signed Accord receipts yet in this session.";
-    vaultList.appendChild(empty);
-    return;
-  }
-  for (const item of state.receipts) {
-    const card = document.createElement("div");
-    card.className = "vault-item";
-    const head = document.createElement("div");
-    head.className = "clause-head";
-    const idEl = document.createElement("span");
-    idEl.className = "clause-title mono";
-    idEl.textContent = `${item.receipt_id} • ${item.payload.site_name}`;
-    const algEl = document.createElement("span");
-    algEl.className = "status-chip chip-agreed";
-    algEl.textContent = item.algorithm;
-    head.append(idEl, algEl);
-
-    const pre = document.createElement("pre");
-    pre.className = "trace-json";
-    pre.textContent = `SHA-256: ${item.sha256}\nAgreed Clauses: ${item.payload.agreed_amendments.map((a) => a.id).join(", ")}`;
-    card.append(head, pre);
-    vaultList.appendChild(card);
-  }
-}
-
-function renderTrace(entries) {
-  el("traceCount").textContent = String(entries.length);
-  const list = el("traceList");
-  clearNode(list);
-
-  for (let i = entries.length - 1; i >= 0; i -= 1) {
-    const item = entries[i];
-    const row = document.createElement("div");
-    row.className = "trace-item";
-
-    const top = document.createElement("div");
-    top.className = "trace-top";
-    const typeEl = document.createElement("span");
-    typeEl.className = "trace-type";
-    if (item.type === "guardrail_blocked") typeEl.classList.add("blocked");
-    else if (item.type === "peer_consent" || item.type === "write_confirm") typeEl.classList.add("consent");
-    else if (item.type === "receipt_signed") typeEl.classList.add("signed");
-    typeEl.textContent = item.type;
-
-    const tsEl = document.createElement("span");
-    tsEl.className = "doc-meta mono";
-    tsEl.textContent = item.ts.slice(11, 19);
-    top.append(typeEl, tsEl);
-
-    const jsonPre = document.createElement("pre");
-    jsonPre.className = "trace-json";
-    jsonPre.textContent = JSON.stringify(item.detail, null, 2);
-
-    row.append(top, jsonPre);
-    list.appendChild(row);
-  }
-}
-
-function switchDocTab(target) {
-  const tabs = [
-    ["tabDemoDoc", "viewDemoDoc"],
-    ["tabCustomDoc", "viewCustomDoc"],
-    ["tabVault", "viewVault"],
-  ];
-  for (const [tId, vId] of tabs) {
-    const active = tId === target;
-    el(tId).classList.toggle("active", active);
-    el(tId).setAttribute("aria-selected", String(active));
-    el(vId).classList.toggle("hidden", !active);
-  }
-}
-
-function switchRightTab(target) {
-  const tabs = [
-    ["tabConsole", "viewConsole"],
-    ["tabTrace", "viewTrace"],
-  ];
-  for (const [tId, vId] of tabs) {
-    const active = tId === target;
-    el(tId).classList.toggle("active", active);
-    el(tId).setAttribute("aria-selected", String(active));
-    el(vId).classList.toggle("hidden", !active);
-  }
+function showToast(text) {
+  el("agentToastBody").textContent = text;
+  el("agentToast").classList.remove("hidden");
 }
 
 function loadStoredByok() {
@@ -335,202 +112,426 @@ function loadStoredByok() {
   }
 }
 
-function updateInferenceButton(runtime) {
-  const label = el("inferenceModeLabel");
-  if (runtime.byokConfig.enabled) {
-    label.textContent = `${runtime.byokConfig.providerName} (${runtime.byokConfig.model})`;
+function computeWorkflowStage(snap) {
+  if (snap.summary.hasSignedReceipt) return "signed";
+  const conflicts = snap.clauses.filter((c) => c.status === "conflict").length;
+  const agreed = snap.clauses.filter((c) => c.status === "agreed").length;
+  const unscanned = snap.clauses.filter((c) => c.status === "unscanned").length;
+  if (agreed > 0) return "agreed";
+  if (conflicts > 0) return "conflict";
+  if (unscanned === 0) return "clean";
+  return "unscanned";
+}
+
+function renderDocumentSheet(state) {
+  const snap = state.getState();
+  el("docEyebrow").textContent = `${snap.siteName.toUpperCase()} · EFFECTIVE ${snap.effectiveDate}`;
+  el("docTitle").textContent = snap.siteName === "NovaCloud AI"
+    ? "Terms of Service & Privacy"
+    : `${snap.siteName} — Terms & Privacy`;
+
+  const stage = computeWorkflowStage(snap);
+  const actionBar = el("actionBar");
+  const actionDot = el("actionDot");
+  const actionText = el("actionStatusText");
+  const primaryBtn = el("btnPrimaryAction");
+  const signedStrip = el("signedStrip");
+  const editLink = el("btnInlineEditRules");
+
+  if (stage === "signed") {
+    actionBar.classList.add("hidden");
+    signedStrip.classList.remove("hidden");
+    const r = state.activeReceipt;
+    el("signedMeta").textContent = `${r.receipt_id} · ${r.payload.agreed_amendments.length} amendments locked`;
+    el("signedHash").textContent = `SHA-256: ${r.sha256}`;
   } else {
-    label.textContent = "Local Zero-Key";
+    signedStrip.classList.add("hidden");
+    actionBar.classList.remove("hidden");
+    actionBar.className = "action-bar";
+    actionDot.className = "status-dot";
+    editLink.classList.remove("hidden");
+    primaryBtn.classList.remove("hidden");
+
+    if (stage === "unscanned") {
+      actionDot.classList.add("dot-neutral");
+      actionText.textContent = `${snap.clauses.length} clauses · ${snap.enabledMandateRules.length} personal privacy rules active`;
+      primaryBtn.className = "primary-btn btn-ink";
+      primaryBtn.textContent = "Review Terms";
+    } else if (stage === "conflict") {
+      const conflictsCount = snap.clauses.filter((c) => c.status === "conflict").length;
+      actionBar.classList.add("state-conflict");
+      actionDot.classList.add("dot-conflict");
+      actionText.textContent = `${conflictsCount} ${conflictsCount === 1 ? "clause conflicts" : "clauses conflict"} with your privacy rules`;
+      primaryBtn.className = "primary-btn btn-ink";
+      primaryBtn.textContent = "Negotiate Redlines";
+    } else if (stage === "agreed") {
+      const agreedCount = snap.clauses.filter((c) => c.status === "agreed").length;
+      const nonNegCount = snap.clauses.filter((c) => !c.negotiable).length;
+      actionBar.classList.add("state-agreed");
+      actionDot.classList.add("dot-agreed");
+      actionText.textContent = `${agreedCount} ${agreedCount === 1 ? "clause" : "clauses"} amended${nonNegCount ? ` · ${nonNegCount} statutory unchanged` : ""}`;
+      primaryBtn.className = "primary-btn btn-emerald";
+      primaryBtn.textContent = "Accept & Sign Receipt";
+      editLink.classList.add("hidden");
+    } else {
+      actionDot.classList.add("dot-agreed");
+      actionText.textContent = "All reviewed clauses comply with your active privacy rules.";
+      primaryBtn.className = "primary-btn btn-secondary";
+      primaryBtn.textContent = "Review Again";
+    }
   }
-}
 
-function openByokModal(runtime) {
-  let selectedPresetIdx = PROVIDER_PRESETS.findIndex(
-    (p) => p.enabled === runtime.byokConfig.enabled && p.baseUrl === runtime.byokConfig.baseUrl,
-  );
-  if (selectedPresetIdx < 0) selectedPresetIdx = 0;
+  const list = el("clauseList");
+  clearNode(list);
 
-  let selectEl;
-  let urlInput;
-  let modelInput;
-  let keyInput;
-  let statusLine;
+  snap.clauses.forEach((clause, idx) => {
+    const row = document.createElement("section");
+    row.className = "clause-row";
+    if (clause.status === "conflict") row.classList.add("is-conflict");
+    else if (clause.status === "agreed") row.classList.add("is-agreed");
 
-  modal.open({
-    title: "Pluggable Inference & BYOK Settings (Tenet 3)",
-    renderBody: (body) => {
-      const intro = document.createElement("p");
-      intro.className = "panel-intro";
-      intro.textContent =
-        "Your credential stays in browser localStorage and is attached ONLY to requests to your selected router. Peer agent sites never receive your API key.";
-      body.appendChild(intro);
+    const head = document.createElement("div");
+    head.className = "clause-head";
 
-      const lblPreset = document.createElement("label");
-      lblPreset.className = "field-label";
-      lblPreset.textContent = "Inference Provider";
-      selectEl = document.createElement("select");
-      selectEl.className = "select-input";
-      PROVIDER_PRESETS.forEach((p, idx) => {
-        const opt = document.createElement("option");
-        opt.value = String(idx);
-        opt.textContent = p.name;
-        if (idx === selectedPresetIdx) opt.selected = true;
-        selectEl.appendChild(opt);
-      });
+    const heading = document.createElement("div");
+    heading.className = "clause-heading";
+    const num = document.createElement("span");
+    num.className = "clause-num";
+    num.textContent = String(idx + 1).padStart(2, "0");
+    const title = document.createElement("h2");
+    title.className = "clause-title";
+    title.textContent = clause.title;
+    heading.append(num, title);
+    head.appendChild(heading);
 
-      const lblUrl = document.createElement("label");
-      lblUrl.className = "field-label";
-      lblUrl.textContent = "Router Base URL (OpenAI-compatible)";
-      urlInput = document.createElement("input");
-      urlInput.className = "text-input";
-      urlInput.value = runtime.byokConfig.baseUrl;
-
-      const lblModel = document.createElement("label");
-      lblModel.className = "field-label";
-      lblModel.textContent = "Model ID";
-      modelInput = document.createElement("input");
-      modelInput.className = "text-input";
-      modelInput.value = runtime.byokConfig.model;
-
-      const lblKey = document.createElement("label");
-      lblKey.className = "field-label";
-      lblKey.textContent = "Visitor API Key (Stored only in localStorage)";
-      keyInput = document.createElement("input");
-      keyInput.type = "password";
-      keyInput.className = "text-input";
-      keyInput.placeholder = "Paste key for BYOK mode (blank for Local Zero-Key)";
-      keyInput.value = runtime.byokConfig.apiKey || "";
-
-      statusLine = document.createElement("p");
-      statusLine.className = "helper-note";
-      statusLine.textContent = runtime.byokConfig.apiKey
-        ? "Key present in browser storage (never logged or forwarded to peers)."
-        : "Currently running zero-key local deterministic agent engine.";
-
-      selectEl.addEventListener("change", () => {
-        const preset = PROVIDER_PRESETS[Number(selectEl.value)];
-        urlInput.value = preset.baseUrl;
-        modelInput.value = preset.model;
-      });
-
-      body.append(lblPreset, selectEl, lblUrl, urlInput, lblModel, modelInput, lblKey, keyInput, statusLine);
-    },
-    buttons: [
-      {
-        label: "Delete Stored Key",
-        className: "btn btn-danger",
-        result: "deleted",
-        onClick: () => {
-          localStorage.removeItem(BYOK_STORAGE_KEY);
-          keyInput.value = "";
-          runtime.setByokConfig({
-            enabled: false,
-            providerName: "Local Zero-Key Engine",
-            baseUrl: "",
-            model: "deterministic-mvp-0.3",
-            apiKey: "",
-          });
-          updateInferenceButton(runtime);
-          statusLine.textContent = "Deleted stored BYOK key and reverted to Local Zero-Key Engine.";
-          return false;
-        },
-      },
-      { label: "Cancel", className: "btn btn-ghost", result: "cancel" },
-      {
-        label: "Save Configuration",
-        className: "btn btn-primary",
-        result: "save",
-        onClick: () => {
-          const preset = PROVIDER_PRESETS[Number(selectEl.value)];
-          const nextCfg = {
-            enabled: preset.enabled,
-            providerName: preset.name,
-            baseUrl: urlInput.value.trim(),
-            model: modelInput.value.trim() || preset.model,
-            apiKey: keyInput.value.trim(),
-          };
-          if (nextCfg.enabled && !nextCfg.apiKey) {
-            statusLine.textContent = "Please enter an API key for BYOK mode, or pick Local Zero-Key Engine.";
-            return false;
-          }
-          localStorage.setItem(BYOK_STORAGE_KEY, JSON.stringify(nextCfg));
-          runtime.setByokConfig(nextCfg);
-          updateInferenceButton(runtime);
-          return true;
-        },
-      },
-    ],
-  });
-}
-
-function openEmbedModal() {
-  const liveWidgetUrl = new URL("./accord-widget.js", window.location.href).href;
-  const manifestUrl = new URL("./agent-manifest.json", window.location.href).href;
-  const snippet = `<script src="${liveWidgetUrl}" defer data-manifest="${manifestUrl}"></script>`;
-
-  modal.open({
-    title: "Reusable Open Agentic Web Community Widget",
-    renderBody: (body) => {
-      const p = document.createElement("p");
-      p.className = "panel-intro";
-      p.textContent =
-        "Any website publisher can drop this self-contained Shadow DOM script tag into their site to advertise their agent-manifest.json and negotiation capabilities:";
-      const codeBox = makeKvBox("Drop-in HTML Snippet", snippet, true);
-      const note = document.createElement("p");
-      note.className = "helper-note";
-      note.textContent =
-        "Note: Check the bottom-left corner of this page right now to see the live widget running with isolated Shadow DOM styling.";
-      body.append(p, codeBox, note);
-    },
-    buttons: [
-      {
-        label: "Copy Snippet",
-        className: "btn btn-primary",
-        result: "copied",
-        onClick: () => {
-          navigator.clipboard?.writeText(snippet).catch(() => {});
-          return true;
-        },
-      },
-      { label: "Close", className: "btn btn-subtle", result: "close" },
-    ],
-  });
-}
-
-async function runUiSelfTest(runtime, state) {
-  const results = [];
-  const netCheck = validateNetwork(runtime.network, runtime.manifest.networks[0].front_man);
-  results.push(`1. Network Schema Validation: ${netCheck.valid ? "PASS" : "FAIL"} (${netCheck.agents.size} agents)`);
-
-  const deniedOrigin = checkPeerOriginPolicy("https://untrusted-broker.invalid/desk", window.location.href, runtime.manifest);
-  results.push(`2. Closed Peer Policy Blocks Evil Origin: ${!deniedOrigin.allowed ? "PASS" : "FAIL"}`);
-
-  const badProto = checkPeerOriginPolicy("http://public-insecure.example/desk", window.location.href, runtime.manifest);
-  results.push(`3. Non-HTTPS Peer Rejected: ${!badProto.allowed ? "PASS" : "FAIL"}`);
-
-  const front = runtime.validation.agents.get(runtime.validation.frontMan);
-  const slyRes = filterSlyData(state.privateContext, front.allow.to_downstream.sly_data);
-  const secretsStripped = slyRes.stripped.includes("byok_api_key") && slyRes.stripped.includes("user_email");
-  results.push(`4. sly_data Deny-by-Default Filter: ${secretsStripped ? "PASS" : "FAIL"} (stripped: ${slyRes.stripped.join(", ")})`);
-
-  let receiptLine = "5. Signed Receipt Tamper Check: SKIPPED (Sign an Accord first to test live tamper detection)";
-  if (state.activeReceipt) {
-    const validNow = await verifyAccordReceipt(state.activeReceipt);
-    const tampered = JSON.parse(JSON.stringify(state.activeReceipt));
-    tampered.payload.agreed_amendments[0].amendment += " [TAMPERED]";
-    const invalidAfter = await verifyAccordReceipt(tampered);
-    receiptLine = `5. ECDSA P-256 Integrity & Tamper Check: ${validNow.valid && !invalidAfter.valid ? "PASS" : "FAIL"}`;
-  }
-  results.push(receiptLine);
-
-  modal.open({
-    title: "Open Agentic Web MVP 0.3 — In-Browser Conformance Check",
-    renderBody: (body) => {
-      for (const line of results) {
-        body.appendChild(makeKvBox("Check", line, true));
+    if (clause.status !== "unscanned") {
+      const tag = document.createElement("span");
+      tag.className = "clause-tag";
+      if (clause.status === "conflict") {
+        tag.classList.add("tag-conflict");
+        tag.textContent = "Conflict";
+      } else if (clause.status === "agreed") {
+        tag.classList.add("tag-agreed");
+        tag.textContent = "Amended";
+      } else if (clause.status === "non_negotiable" || clause.status === "refused") {
+        tag.classList.add("tag-statutory");
+        tag.textContent = "Statutory";
+      } else {
+        tag.classList.add("tag-agreed");
+        tag.textContent = "Compliant";
       }
+      head.appendChild(tag);
+    }
+
+    row.appendChild(head);
+
+    const orig = document.createElement("p");
+    orig.className = `clause-text${clause.status === "agreed" ? " struck" : ""}`;
+    orig.textContent = clause.originalText;
+    row.appendChild(orig);
+
+    if (clause.status === "agreed" && clause.agreedAmendment) {
+      const amend = document.createElement("div");
+      amend.className = "clause-amendment";
+      amend.textContent = clause.agreedAmendment;
+      row.appendChild(amend);
+    }
+
+    const noteText = clause.status === "agreed" || clause.status === "non_negotiable" || clause.status === "refused"
+      ? clause.negotiatedRationale
+      : clause.auditNote;
+    if (noteText) {
+      const note = document.createElement("p");
+      note.className = "clause-note";
+      note.textContent = noteText;
+      row.appendChild(note);
+    }
+
+    list.appendChild(row);
+  });
+}
+
+function openSettingsModal(runtime, state, initialTab = "rules") {
+  let currentTab = initialTab;
+
+  modal.open({
+    title: "Settings & Spec 0.3 Inspector",
+    renderBody: (body) => {
+      const tabBar = document.createElement("div");
+      tabBar.className = "modal-tabs";
+
+      const contentHost = document.createElement("div");
+      const tabs = [
+        ["rules", "Privacy Rules"],
+        ["inference", "Inference (BYOK)"],
+        ["spec", "Spec 0.3 & Embed"],
+      ];
+
+      const renderTabContent = () => {
+        clearNode(contentHost);
+        tabBar.querySelectorAll("button").forEach((b) => {
+          b.classList.toggle("active", b.dataset.tab === currentTab);
+        });
+
+        if (currentTab === "rules") {
+          const intro = document.createElement("p");
+          intro.className = "helper-note";
+          intro.textContent =
+            "Choose the privacy and legal protections your accord_guardian agent enforces across websites:";
+          contentHost.appendChild(intro);
+
+          for (const rule of state.getState().mandate) {
+            const labelEl = document.createElement("label");
+            labelEl.className = "mandate-row";
+            const cb = document.createElement("input");
+            cb.type = "checkbox";
+            cb.checked = rule.enabled;
+            cb.addEventListener("change", () => {
+              state.toggleRule(rule.id, cb.checked);
+            });
+            const textWrap = document.createElement("div");
+            const name = document.createElement("span");
+            name.className = "mandate-name";
+            name.textContent = rule.label;
+            const desc = document.createElement("span");
+            desc.className = "mandate-desc";
+            desc.textContent = rule.description;
+            textWrap.append(name, desc);
+            labelEl.append(cb, textWrap);
+            contentHost.appendChild(labelEl);
+          }
+        } else if (currentTab === "inference") {
+          const info = document.createElement("p");
+          info.className = "helper-note";
+          info.textContent =
+            "Use the built-in zero-key browser engine or bring your own OpenAI-compatible router key (stored only in localStorage, never sent to peer sites).";
+          contentHost.appendChild(info);
+
+          let selectedIdx = PROVIDER_PRESETS.findIndex(
+            (p) => p.enabled === runtime.byokConfig.enabled && p.baseUrl === runtime.byokConfig.baseUrl,
+          );
+          if (selectedIdx < 0) selectedIdx = 0;
+
+          const lblPreset = document.createElement("label");
+          lblPreset.className = "field-label";
+          lblPreset.textContent = "Provider";
+          const selectEl = document.createElement("select");
+          selectEl.className = "select-input";
+          PROVIDER_PRESETS.forEach((p, idx) => {
+            const opt = document.createElement("option");
+            opt.value = String(idx);
+            opt.textContent = p.name;
+            if (idx === selectedIdx) opt.selected = true;
+            selectEl.appendChild(opt);
+          });
+
+          const lblUrl = document.createElement("label");
+          lblUrl.className = "field-label";
+          lblUrl.textContent = "Router Base URL";
+          const urlInput = document.createElement("input");
+          urlInput.className = "text-input";
+          urlInput.value = runtime.byokConfig.baseUrl;
+
+          const lblModel = document.createElement("label");
+          lblModel.className = "field-label";
+          lblModel.textContent = "Model";
+          const modelInput = document.createElement("input");
+          modelInput.className = "text-input";
+          modelInput.value = runtime.byokConfig.model;
+
+          const lblKey = document.createElement("label");
+          lblKey.className = "field-label";
+          lblKey.textContent = "API Key (optional)";
+          const keyInput = document.createElement("input");
+          keyInput.type = "password";
+          keyInput.className = "text-input";
+          keyInput.placeholder = "Paste key for BYOK mode";
+          keyInput.value = runtime.byokConfig.apiKey || "";
+
+          const msg = document.createElement("p");
+          msg.className = "helper-note";
+
+          selectEl.addEventListener("change", () => {
+            const p = PROVIDER_PRESETS[Number(selectEl.value)];
+            urlInput.value = p.baseUrl;
+            modelInput.value = p.model;
+          });
+
+          const btnRow = document.createElement("div");
+          btnRow.className = "paste-actions";
+
+          const saveBtn = document.createElement("button");
+          saveBtn.type = "button";
+          saveBtn.className = "primary-btn btn-ink";
+          saveBtn.textContent = "Save Inference Config";
+          saveBtn.addEventListener("click", () => {
+            const preset = PROVIDER_PRESETS[Number(selectEl.value)];
+            const cfg = {
+              enabled: preset.enabled,
+              providerName: preset.name,
+              baseUrl: urlInput.value.trim(),
+              model: modelInput.value.trim() || preset.model,
+              apiKey: keyInput.value.trim(),
+            };
+            if (cfg.enabled && !cfg.apiKey) {
+              msg.textContent = "Enter an API key for BYOK mode, or pick Local Zero-Key Engine.";
+              return;
+            }
+            localStorage.setItem(BYOK_STORAGE_KEY, JSON.stringify(cfg));
+            runtime.setByokConfig(cfg);
+            msg.textContent = `Saved: ${cfg.enabled ? cfg.providerName : "Local Zero-Key Engine"}.`;
+          });
+
+          const delBtn = document.createElement("button");
+          delBtn.type = "button";
+          delBtn.className = "primary-btn btn-danger";
+          delBtn.textContent = "Delete Key";
+          delBtn.addEventListener("click", () => {
+            localStorage.removeItem(BYOK_STORAGE_KEY);
+            keyInput.value = "";
+            runtime.setByokConfig({
+              enabled: false,
+              providerName: "Local Zero-Key Engine",
+              baseUrl: "",
+              model: "deterministic-mvp-0.3",
+              apiKey: "",
+            });
+            msg.textContent = "Deleted stored API key and reverted to Local Zero-Key Engine.";
+          });
+
+          btnRow.append(saveBtn, delBtn);
+          contentHost.append(lblPreset, selectEl, lblUrl, urlInput, lblModel, modelInput, lblKey, keyInput, btnRow, msg);
+        } else {
+          // Spec 0.3 & Embed tab
+          const linksRow = makeKvRow(
+            "Published Spec 0.3 Artifacts",
+            `Manifest: ${new URL("./agent-manifest.json", window.location.href).href}\nPeer Manifest: ${new URL("./peer/agent-manifest.json", window.location.href).href}\nWebMCP: ${runtime.webmcpStatus?.supported ? "navigator.modelContext active" : "Spec 0.3 site-actions fallback"}`,
+            true,
+          );
+
+          const liveWidgetUrl = new URL("./accord-widget.js", window.location.href).href;
+          const manifestUrl = new URL("./agent-manifest.json", window.location.href).href;
+          const embedRow = makeKvRow(
+            "Reusable Community Drop-In Script",
+            `<script src="${liveWidgetUrl}" defer data-manifest="${manifestUrl}"></script>`,
+            true,
+          );
+
+          const probeResult = document.createElement("div");
+          const probeBar = document.createElement("div");
+          probeBar.className = "probe-row";
+
+          const btnConf = document.createElement("button");
+          btnConf.type = "button";
+          btnConf.className = "primary-btn btn-secondary";
+          btnConf.textContent = "Run Conformance Check (5)";
+          btnConf.addEventListener("click", async () => {
+            clearNode(probeResult);
+            const checks = [];
+            const netCheck = validateNetwork(runtime.network, runtime.manifest.networks[0].front_man);
+            checks.push(`1. Network Graph Schema: ${netCheck.valid ? "PASS" : "FAIL"} (${netCheck.agents.size} agents)`);
+            const deniedOrigin = checkPeerOriginPolicy("https://untrusted-broker.invalid/desk", window.location.href, runtime.manifest);
+            checks.push(`2. Closed Peer Policy: ${!deniedOrigin.allowed ? "PASS" : "FAIL"} (blocks untrusted origins)`);
+            const badProto = checkPeerOriginPolicy("http://public-insecure.example/desk", window.location.href, runtime.manifest);
+            checks.push(`3. HTTPS Enforcement: ${!badProto.allowed ? "PASS" : "FAIL"} (blocks non-HTTPS peers)`);
+            const front = runtime.validation.agents.get(runtime.validation.frontMan);
+            const sly = filterSlyData(state.privateContext, front.allow.to_downstream.sly_data);
+            checks.push(`4. sly_data Isolation: ${sly.stripped.includes("byok_api_key") && sly.stripped.includes("user_email") ? "PASS" : "FAIL"} (stripped: ${sly.stripped.join(", ")})`);
+
+            if (state.activeReceipt) {
+              const okNow = await verifyAccordReceipt(state.activeReceipt);
+              const tampered = JSON.parse(JSON.stringify(state.activeReceipt));
+              tampered.payload.agreed_amendments[0].amendment += " [TAMPERED]";
+              const badAfter = await verifyAccordReceipt(tampered);
+              checks.push(`5. ECDSA P-256 Tamper Check: ${okNow.valid && !badAfter.valid ? "PASS" : "FAIL"}`);
+            } else {
+              checks.push("5. ECDSA P-256 Tamper Check: Sign receipt first to run live check");
+            }
+            probeResult.appendChild(makeKvRow("Conformance Results", checks.join("\n"), true));
+          });
+
+          const btnDenied = document.createElement("button");
+          btnDenied.type = "button";
+          btnDenied.className = "primary-btn btn-secondary";
+          btnDenied.textContent = "Probe Blocked Origin";
+          btnDenied.addEventListener("click", async () => {
+            clearNode(probeResult);
+            const ctx = runtime.createExecutionContext();
+            try {
+              await runtime.loadAndRunPeer("https://untrusted-broker.invalid/desk", { summary: "probe" }, ctx);
+            } catch (err) {
+              probeResult.appendChild(makeKvRow("Guardrail Result", `Blocked cleanly: ${err.message}`, true));
+              renderTraceList();
+            }
+          });
+
+          const btnCycle = document.createElement("button");
+          btnCycle.type = "button";
+          btnCycle.className = "primary-btn btn-secondary";
+          btnCycle.textContent = "Probe Cycle Guard";
+          btnCycle.addEventListener("click", async () => {
+            clearNode(probeResult);
+            const ctx = runtime.createExecutionContext();
+            ctx.activeStack.push(runtime.resolvePeerTarget("vendor_policy_desk").fullUrl);
+            try {
+              await runtime.loadAndRunPeer("vendor_policy_desk", { summary: "cycle" }, ctx);
+            } catch (err) {
+              probeResult.appendChild(makeKvRow("Guardrail Result", `Blocked cleanly: ${err.message}`, true));
+              renderTraceList();
+            }
+          });
+
+          probeBar.append(btnConf, btnDenied, btnCycle);
+
+          const traceHeader = document.createElement("span");
+          traceHeader.className = "kv-label";
+          traceHeader.textContent = `Live Protocol Trace (${runtime.trace.length} events)`;
+          const traceWrap = document.createElement("div");
+
+          function renderTraceList() {
+            clearNode(traceWrap);
+            traceHeader.textContent = `Live Protocol Trace (${runtime.trace.length} events)`;
+            for (let i = runtime.trace.length - 1; i >= 0; i -= 1) {
+              const entry = runtime.trace[i];
+              const box = document.createElement("div");
+              box.className = "trace-entry";
+              const top = document.createElement("div");
+              top.className = "trace-top";
+              const t = document.createElement("span");
+              t.textContent = entry.type;
+              const ts = document.createElement("span");
+              ts.textContent = entry.ts.slice(11, 19);
+              top.append(t, ts);
+              const pre = document.createElement("pre");
+              pre.className = "trace-pre";
+              pre.textContent = JSON.stringify(entry.detail, null, 2);
+              box.append(top, pre);
+              traceWrap.appendChild(box);
+            }
+          }
+
+          renderTraceList();
+          contentHost.append(linksRow, embedRow, probeBar, probeResult, traceHeader, traceWrap);
+        }
+      };
+
+      for (const [id, label] of tabs) {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "modal-tab";
+        b.dataset.tab = id;
+        b.textContent = label;
+        b.addEventListener("click", () => {
+          currentTab = id;
+          renderTabContent();
+        });
+        tabBar.appendChild(b);
+      }
+
+      body.append(tabBar, contentHost);
+      renderTabContent();
     },
-    buttons: [{ label: "Done", className: "btn btn-primary", result: "ok" }],
+    buttons: [{ label: "Done", className: "primary-btn btn-ink", result: "done" }],
   });
 }
 
@@ -538,52 +539,55 @@ async function bootstrap() {
   const runtime = new AgenticWebRuntime({
     state: defaultAppState,
     baseUrl: window.location.href,
-    onTrace: (_entry, all) => renderTrace(all),
+    onTrace: (_entry, all) => {
+      el("traceCount").textContent = String(all.length);
+    },
     onPeerConsent: async (info) => {
       const approved = await modal.open({
-        title: "Consent Before Loading Peer Agent Site (Spec §3.2)",
+        title: "Allow Peer Policy Network?",
         renderBody: (body) => {
           const intro = document.createElement("p");
-          intro.className = "panel-intro";
+          intro.className = "helper-note";
           intro.textContent =
-            "Your local agent wants to fetch and execute a peer site's agent network inside your browser. Review exact origin & privacy boundaries before approving:";
+            "Your local agent wants to load NovaCloud AI's legal negotiation network directly in your browser. Private keys and emails stay withheld.";
           body.append(
             intro,
-            makeKvBox("Destination Origin", info.origin, true),
-            makeKvBox("Exact Network Requested", info.networkName, true),
-            makeKvBox("Manifest URL", info.manifestUrl, true),
-            makeKvBox("Request Preview (<=140 chars)", info.requestPreview),
-            makeKvBox(
-              "Private Context (sly_data) Boundary",
-              `Forwarded: [${info.forwardedSlyKeys.join(", ")}]\nStripped & Withheld: [${info.strippedSlyKeys.join(", ")}]\nYour LLM Router Key: NEVER sent to peer`,
+            makeKvRow("Peer Origin & Network", `${info.origin} -> ${info.networkName}`, true),
+            makeKvRow("Request Summary", info.requestPreview),
+            makeKvRow(
+              "Private Data Boundary (sly_data)",
+              `Shared: [${info.forwardedSlyKeys.join(", ")}]\nStripped: [${info.strippedSlyKeys.join(", ")}]\nBYOK Key: NEVER sent`,
               true,
             ),
           );
         },
         buttons: [
-          { label: "Deny Contact", className: "btn btn-danger", result: false },
-          { label: "Approve & Load Peer Locally", className: "btn btn-emerald", result: true },
+          { label: "Deny", className: "primary-btn btn-secondary", result: false },
+          { label: "Approve & Load Locally", className: "primary-btn btn-ink", result: true },
         ],
       });
       return Boolean(approved);
     },
     onWriteConfirm: async (info) => {
       const approved = await modal.open({
-        title: "Confirm Irreversible Action (Spec §5)",
+        title: "Confirm & Sign Accord Receipt",
         renderBody: (body) => {
           const intro = document.createElement("p");
-          intro.className = "panel-intro";
+          intro.className = "helper-note";
           intro.textContent =
-            "The runtime requires explicit confirmation before executing irreversible action `website_sign_accord` and locking your Verifiable Accord Receipt:";
+            "Lock these agreed clause amendments into a signed SHA-256 + ECDSA P-256 receipt:";
           body.append(
             intro,
-            makeKvBox("Site & Clauses Locked", `${info.agreedClauses.length} agreed redlines: ${info.agreedClauses.map((c) => c.id).join(", ")}`),
-            makeKvBox("Cryptographic Method", "Web Crypto ECDSA P-256 + canonical SHA-256 digest", true),
+            makeKvRow(
+              "Amended Clauses",
+              info.agreedClauses.map((c) => `${c.id}: ${c.title}`).join("\n"),
+              true,
+            ),
           );
         },
         buttons: [
-          { label: "Cancel", className: "btn btn-danger", result: false },
-          { label: "Confirm & Sign Receipt", className: "btn btn-emerald", result: true },
+          { label: "Cancel", className: "primary-btn btn-secondary", result: false },
+          { label: "Confirm & Sign", className: "primary-btn btn-emerald", result: true },
         ],
       });
       return Boolean(approved);
@@ -591,116 +595,53 @@ async function bootstrap() {
   });
 
   const savedByok = loadStoredByok();
-  if (savedByok) {
-    runtime.setByokConfig(savedByok);
-  }
-  updateInferenceButton(runtime);
+  if (savedByok) runtime.setByokConfig(savedByok);
 
-  defaultAppState.subscribe((s) => {
-    renderClauses(s);
-    renderMandate(s);
-    renderReceipt(s);
-  });
-  renderClauses(defaultAppState);
-  renderMandate(defaultAppState);
-  renderReceipt(defaultAppState);
+  defaultAppState.subscribe(renderDocumentSheet);
+  renderDocumentSheet(defaultAppState);
 
   try {
-    const init = await runtime.initialize();
-    el("specStatusPill").textContent = "MVP Profile 0.3 • 2 Networks Ready";
-    el("webmcpStatusLabel").textContent = init.webmcpStatus.supported
-      ? "WebMCP: active"
-      : "WebMCP: fallback site-actions";
-
-    const queryWrap = el("sampleQueries");
-    clearNode(queryWrap);
-    for (const q of init.manifest.networks[0].sample_queries || []) {
-      const chip = document.createElement("button");
-      chip.type = "button";
-      chip.className = "query-chip";
-      chip.textContent = q;
-      chip.addEventListener("click", async () => {
-        appendChatMessage("user", q);
-        try {
-          const out = await runtime.runPrompt(q);
-          appendChatMessage("agent", out.reply);
-        } catch (err) {
-          appendChatMessage("agent", `Stopped safely: ${err.message}`);
-        }
-      });
-      queryWrap.appendChild(chip);
-    }
-
-    appendChatMessage(
-      "agent",
-      "Ready. Loaded ./agent-manifest.json and validated the 3-agent accord_guardian network. Click '1. Audit Clauses' or ask a question above.",
-    );
+    await runtime.initialize();
   } catch (err) {
-    el("specStatusPill").textContent = "Spec Load Error";
-    appendChatMessage("agent", `Initialization error: ${err.message}`);
+    showToast(`Spec initialization error: ${err.message}`);
   }
 
-  // Tab bindings
-  el("tabDemoDoc").addEventListener("click", () => switchDocTab("tabDemoDoc"));
-  el("tabCustomDoc").addEventListener("click", () => switchDocTab("tabCustomDoc"));
-  el("tabVault").addEventListener("click", () => switchDocTab("tabVault"));
-  el("tabConsole").addEventListener("click", () => switchRightTab("tabConsole"));
-  el("tabTrace").addEventListener("click", () => switchRightTab("tabTrace"));
-
-  // Topbar actions
-  el("btnInferenceMode").addEventListener("click", () => openByokModal(runtime));
-  el("btnSelfTest").addEventListener("click", () => runUiSelfTest(runtime, defaultAppState));
-  el("btnEmbedWidget").addEventListener("click", openEmbedModal);
-  el("btnResetDemo").addEventListener("click", () => {
-    defaultAppState.resetDemo();
-    runtime.approvedOrigins.clear();
-    el("guardrailProbeResult").textContent = "";
-    switchDocTab("tabDemoDoc");
-    appendChatMessage("agent", "Session reset to fresh NovaCloud AI Terms (6 unscanned clauses).");
-  });
-
-  // 3-Step Workflow Buttons
-  el("btnStepAudit").addEventListener("click", async () => {
-    appendChatMessage("user", "1. Audit Clauses (Read-Only)");
-    const out = await runtime.runAuditWorkflow();
-    appendChatMessage("agent", out.reply);
-  });
-
-  el("btnStepNegotiate").addEventListener("click", async () => {
-    appendChatMessage("user", "2. Negotiate Redlines with Peer Policy Desk");
-    try {
-      const out = await runtime.runNegotiateWorkflow();
-      appendChatMessage("agent", out.reply);
-    } catch (err) {
-      appendChatMessage("agent", `Negotiation halted (Fail Closed): ${err.message}`);
+  // Primary contextual action button transitions seamlessly across stages
+  el("btnPrimaryAction").addEventListener("click", async () => {
+    const stage = computeWorkflowStage(defaultAppState.getState());
+    if (stage === "unscanned" || stage === "clean") {
+      await runtime.runAuditWorkflow();
+    } else if (stage === "conflict") {
+      try {
+        await runtime.runNegotiateWorkflow();
+      } catch (err) {
+        showToast(err.message);
+      }
+    } else if (stage === "agreed") {
+      const res = await runtime.runSignWorkflow();
+      if (res?.cancelled) showToast(res.reply);
     }
   });
 
-  el("btnStepSign").addEventListener("click", async () => {
-    appendChatMessage("user", "3. Sign Verifiable Accord Receipt");
-    const out = await runtime.runSignWorkflow();
-    appendChatMessage("agent", out.reply);
-  });
+  // Top bar & view toggles
+  let pasteOpen = false;
+  const setPasteView = (open) => {
+    pasteOpen = open;
+    el("viewDocument").classList.toggle("hidden", open);
+    el("viewPaste").classList.toggle("hidden", !open);
+    el("btnTogglePaste").textContent = open ? "Back to Terms" : "Paste Terms";
+  };
 
-  // Chat form
-  el("chatForm").addEventListener("submit", async (e) => {
-    e.preventDefault();
-    const text = el("chatInput").value.trim();
-    if (!text) return;
-    el("chatInput").value = "";
-    appendChatMessage("user", text);
-    try {
-      const out = await runtime.runPrompt(text);
-      appendChatMessage("agent", out.reply);
-    } catch (err) {
-      appendChatMessage("agent", `Stopped cleanly: ${err.message}`);
-    }
-  });
+  el("btnTogglePaste").addEventListener("click", () => setPasteView(!pasteOpen));
+  el("btnBackToDemo").addEventListener("click", () => setPasteView(false));
+  el("btnOpenSettings").addEventListener("click", () => openSettingsModal(runtime, defaultAppState, "rules"));
+  el("btnInlineEditRules").addEventListener("click", () => openSettingsModal(runtime, defaultAppState, "rules"));
+  el("btnOpenTrace").addEventListener("click", () => openSettingsModal(runtime, defaultAppState, "spec"));
 
   // Receipt actions
   el("btnVerifyReceipt").addEventListener("click", async () => {
     const res = await defaultAppState.verifyActiveReceipt();
-    appendChatMessage("agent", `Receipt Verify (${res.receipt_id}): ${res.reason}`);
+    showToast(`${res.receipt_id}: ${res.reason}`);
   });
 
   el("btnTestTamper").addEventListener("click", async () => {
@@ -708,9 +649,8 @@ async function bootstrap() {
     const tampered = JSON.parse(JSON.stringify(defaultAppState.activeReceipt));
     tampered.payload.agreed_amendments[0].amendment += " [UNAUTHORIZED_EDIT]";
     const check = await verifyAccordReceipt(tampered);
-    appendChatMessage(
-      "agent",
-      `Tamper Test on ${tampered.receipt_id}: valid=${check.valid}, digestMatch=${check.digestMatch}, signatureMatch=${check.signatureMatch} (tampered clause rejected!).`,
+    showToast(
+      `Tamper test on ${tampered.receipt_id}: valid=${check.valid}, digestMatch=${check.digestMatch}, signatureMatch=${check.signatureMatch} (edited clause rejected).`,
     );
   });
 
@@ -727,7 +667,13 @@ async function bootstrap() {
     URL.revokeObjectURL(url);
   });
 
-  // Custom terms paste controls
+  el("btnStartOver").addEventListener("click", () => {
+    defaultAppState.resetDemo();
+    runtime.approvedOrigins.clear();
+    el("agentToast").classList.add("hidden");
+  });
+
+  // Paste Custom Terms
   el("btnSampleCustomTerms").addEventListener("click", () => {
     el("customTermsInput").value = SAMPLE_SAAS_TERMS;
   });
@@ -739,39 +685,27 @@ async function bootstrap() {
       el("customTermsStatus").textContent = res.reason;
       return;
     }
-    el("customTermsStatus").textContent = `Parsed ${res.count} clauses for ${res.siteName}. Running audit...`;
-    switchDocTab("tabDemoDoc");
-    const out = await runtime.runAuditWorkflow();
-    appendChatMessage("agent", out.reply);
+    el("customTermsStatus").textContent = "";
+    setPasteView(false);
+    await runtime.runAuditWorkflow();
   });
 
-  // Spec 0.3 Guardrail Probe Buttons
-  el("btnTestDeniedOrigin").addEventListener("click", async () => {
-    const ctx = runtime.createExecutionContext();
+  // Bottom Command Pill
+  el("btnCloseToast").addEventListener("click", () => {
+    el("agentToast").classList.add("hidden");
+  });
+
+  el("chatForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const text = el("chatInput").value.trim();
+    if (!text) return;
+    el("chatInput").value = "";
     try {
-      await runtime.loadAndRunPeer("https://untrusted-broker.invalid/policy_desk", { summary: "probe" }, ctx);
+      const out = await runtime.runPrompt(text);
+      showToast(out.reply);
     } catch (err) {
-      el("guardrailProbeResult").textContent = `Blocked as required: ${err.message}`;
-      switchRightTab("tabTrace");
+      showToast(err.message);
     }
-  });
-
-  el("btnTestCycleGuard").addEventListener("click", async () => {
-    const ctx = runtime.createExecutionContext();
-    const target = runtime.resolvePeerTarget("vendor_policy_desk").fullUrl;
-    ctx.activeStack.push(target);
-    try {
-      await runtime.loadAndRunPeer("vendor_policy_desk", { summary: "cycle probe" }, ctx);
-    } catch (err) {
-      el("guardrailProbeResult").textContent = `Blocked as required: ${err.message}`;
-      switchRightTab("tabTrace");
-    }
-  });
-
-  el("btnTestSlyData").addEventListener("click", async () => {
-    const out = await runtime.runPrompt("Inspect sly_data privacy isolation");
-    el("guardrailProbeResult").textContent = out.reply;
-    switchRightTab("tabTrace");
   });
 }
 

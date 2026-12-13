@@ -7,166 +7,129 @@
     http-equiv="Content-Security-Policy"
     content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https: http://127.0.0.1:* http://localhost:*; object-src 'none'; base-uri 'self';"
   />
-  <title>AccordWeb — Self-Negotiating Terms &amp; Privacy Layer (Open Agentic Web 0.3)</title>
+  <title>AccordWeb — Self-Negotiating Terms &amp; Privacy</title>
   <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
   <link rel="stylesheet" href="./styles.css" />
   <link rel="agent-manifest" href="./agent-manifest.json" />
 </head>
 <body>
   <header class="topbar">
-    <div class="brand-wrap">
-      <div class="brand-mark" aria-hidden="true">§</div>
-      <div>
-        <div class="brand-title-row">
-          <h1 class="brand-title">AccordWeb</h1>
-          <span class="spec-pill" id="specStatusPill">MVP Profile 0.3 • Loading…</span>
-        </div>
-        <p class="brand-sub">Self-negotiating Terms of Service &amp; Privacy Consent Agent Network</p>
-      </div>
-    </div>
-
-    <div class="topbar-actions">
-      <button type="button" class="btn btn-subtle" id="btnInferenceMode">
-        Inference: <span id="inferenceModeLabel">Local Zero-Key</span>
-      </button>
-      <button type="button" class="btn btn-subtle" id="btnSelfTest">Conformance Check</button>
-      <button type="button" class="btn btn-subtle" id="btnEmbedWidget">Embed Widget</button>
-      <button type="button" class="btn btn-ghost" id="btnResetDemo">Reset</button>
+    <div class="topbar-inner">
+      <a class="brand" href="./">
+        <span class="brand-mark" aria-hidden="true">§</span>
+        <span class="brand-name">AccordWeb</span>
+      </a>
+      <nav class="topbar-nav" aria-label="Primary actions">
+        <button type="button" class="nav-btn" id="btnTogglePaste">Paste Terms</button>
+        <button type="button" class="nav-btn" id="btnOpenSettings">Settings</button>
+      </nav>
     </div>
   </header>
 
-  <main class="workspace">
-    <!-- Left Column: Terms Document & Redline Diff View -->
-    <section class="panel doc-panel" aria-label="Terms of Service and Redlines">
-      <div class="panel-header">
-        <div class="tab-group" role="tablist">
-          <button type="button" class="tab-btn active" id="tabDemoDoc" role="tab" aria-selected="true">
-            NovaCloud AI Terms
-          </button>
-          <button type="button" class="tab-btn" id="tabCustomDoc" role="tab" aria-selected="false">
-            Paste Site Terms
-          </button>
-          <button type="button" class="tab-btn" id="tabVault" role="tab" aria-selected="false">
-            Receipts Vault
-          </button>
-        </div>
-        <span class="doc-meta" id="docMetaLabel">6 clauses • Effective 2026-12-01</span>
-      </div>
+  <main class="page">
+    <!-- Primary Single-Column Reading Sheet -->
+    <article class="sheet" id="viewDocument" aria-label="Terms of Service and Privacy">
+      <header class="doc-header">
+        <p class="doc-eyebrow" id="docEyebrow">NOVACLOUD AI · EFFECTIVE DEC 1, 2026</p>
+        <h1 class="doc-title" id="docTitle">Terms of Service &amp; Privacy</h1>
 
-      <div class="panel-body" id="viewDemoDoc">
-        <div class="clause-list" id="clauseList"></div>
-      </div>
-
-      <div class="panel-body hidden" id="viewCustomDoc">
-        <div class="custom-paste-box">
-          <label for="customSiteInput" class="field-label">Site / Vendor Name</label>
-          <input id="customSiteInput" class="text-input" type="text" value="Acme Cloud App" />
-          <label for="customTermsInput" class="field-label">Paste Any Privacy Policy or Terms Text (separate paragraphs with blank lines)</label>
-          <textarea id="customTermsInput" class="text-area" rows="10" placeholder="Paste policy paragraphs here..."></textarea>
-          <div class="inline-actions">
-            <button type="button" class="btn btn-primary" id="btnLoadCustomTerms">Parse &amp; Audit Custom Terms</button>
-            <button type="button" class="btn btn-subtle" id="btnSampleCustomTerms">Insert Sample SaaS Policy</button>
+        <!-- Contextual Single Next Action Bar -->
+        <div class="action-bar" id="actionBar">
+          <div class="action-status" id="actionStatus">
+            <span class="status-dot dot-neutral" id="actionDot" aria-hidden="true"></span>
+            <span id="actionStatusText">6 clauses · 5 personal privacy rules active</span>
+            <button type="button" class="inline-link" id="btnInlineEditRules">Edit rules</button>
           </div>
-          <p class="helper-note" id="customTermsStatus"></p>
+          <button type="button" class="primary-btn btn-ink" id="btnPrimaryAction">Review Terms</button>
         </div>
-      </div>
 
-      <div class="panel-body hidden" id="viewVault">
-        <div id="vaultList" class="vault-list"></div>
-      </div>
-    </section>
+        <!-- Signed Receipt Confirmation Strip (shown only after signing) -->
+        <div class="signed-strip hidden" id="signedStrip">
+          <div class="signed-top">
+            <div>
+              <span class="signed-badge" id="signedBadge">✓ Signed &amp; Verified</span>
+              <span class="signed-meta mono" id="signedMeta"></span>
+            </div>
+            <div class="signed-links">
+              <button type="button" class="inline-link" id="btnVerifyReceipt">Verify</button>
+              <span aria-hidden="true">·</span>
+              <button type="button" class="inline-link" id="btnTestTamper">Test Tamper</button>
+              <span aria-hidden="true">·</span>
+              <button type="button" class="inline-link" id="btnDownloadReceipt">Download JSON</button>
+              <span aria-hidden="true">·</span>
+              <button type="button" class="inline-link" id="btnStartOver">Start Over</button>
+            </div>
+          </div>
+          <div class="signed-hash mono" id="signedHash"></div>
+        </div>
+      </header>
 
-    <!-- Center Column: Visitor Policy Mandate & Accord Actions -->
-    <section class="panel control-panel" aria-label="Visitor Privacy Mandate and Actions">
-      <div class="panel-header">
-        <h2 class="panel-title">Visitor Privacy Mandate</h2>
-        <span class="badge-count" id="mandateCountBadge">5 rules active</span>
-      </div>
-      <div class="panel-body">
-        <p class="panel-intro">
-          Owned strictly by you. Your local <code>accord_guardian</code> agent audits vendor clauses against these rules and requests your approval before loading any peer policy desk.
+      <section class="clauses" id="clauseList" aria-label="Contract clauses"></section>
+    </article>
+
+    <!-- Calm Paste-Your-Own-Terms Sheet -->
+    <article class="sheet hidden" id="viewPaste" aria-label="Paste Custom Terms">
+      <header class="doc-header">
+        <button type="button" class="inline-link back-link" id="btnBackToDemo">← Back to NovaCloud AI</button>
+        <h1 class="doc-title">Audit Any Site's Terms</h1>
+        <p class="doc-sub">
+          Paste paragraphs from any Terms of Service or Privacy Policy below to check them locally against your personal privacy rules.
         </p>
+      </header>
 
-        <div class="mandate-list" id="mandateList"></div>
+      <div class="paste-form">
+        <label for="customSiteInput" class="field-label">Service or Company Name</label>
+        <input id="customSiteInput" class="text-input" type="text" value="Acme Cloud App" />
 
-        <div class="workflow-box">
-          <h3 class="section-label">3-Step Agentic Accord Flow</h3>
-          <div class="workflow-buttons">
-            <button type="button" class="btn btn-primary" id="btnStepAudit">1. Audit Clauses (Read-Only)</button>
-            <button type="button" class="btn btn-accent" id="btnStepNegotiate">2. Negotiate with Peer Desk</button>
-            <button type="button" class="btn btn-emerald" id="btnStepSign">3. Sign Verifiable Accord</button>
-          </div>
+        <label for="customTermsInput" class="field-label">Policy Paragraphs (separate with a blank line)</label>
+        <textarea
+          id="customTermsInput"
+          class="text-area"
+          rows="10"
+          placeholder="Paste privacy policy or terms of service paragraphs here..."
+        ></textarea>
+
+        <div class="paste-actions">
+          <button type="button" class="primary-btn btn-ink" id="btnLoadCustomTerms">Parse &amp; Review Terms</button>
+          <button type="button" class="inline-link" id="btnSampleCustomTerms">Insert sample SaaS policy</button>
         </div>
-
-        <div class="receipt-card" id="activeReceiptCard">
-          <div class="receipt-header">
-            <h3 class="section-label">Verifiable Accord Receipt</h3>
-            <span class="status-chip chip-muted" id="receiptStatusChip">Not Signed</span>
-          </div>
-          <p class="receipt-summary" id="receiptSummaryText">
-            Complete Audit + Peer Negotiation, then sign behind browser confirmation to mint a SHA-256 + ECDSA P-256 receipt.
-          </p>
-          <div class="receipt-hash mono hidden" id="receiptHashRow"></div>
-          <div class="inline-actions hidden" id="receiptActionRow">
-            <button type="button" class="btn btn-subtle btn-sm" id="btnVerifyReceipt">Verify Crypto</button>
-            <button type="button" class="btn btn-subtle btn-sm" id="btnTestTamper">Tamper Proof Test</button>
-            <button type="button" class="btn btn-subtle btn-sm" id="btnDownloadReceipt">Download JSON</button>
-          </div>
-        </div>
-
-        <div class="guardrail-box">
-          <h3 class="section-label">Spec 0.3 Trust Boundary Probes</h3>
-          <div class="guardrail-buttons">
-            <button type="button" class="btn btn-subtle btn-sm" id="btnTestDeniedOrigin">Blocked Origin Check</button>
-            <button type="button" class="btn btn-subtle btn-sm" id="btnTestCycleGuard">Cycle / Budget Guard</button>
-            <button type="button" class="btn btn-subtle btn-sm" id="btnTestSlyData">Inspect sly_data Isolation</button>
-          </div>
-          <p class="helper-note" id="guardrailProbeResult"></p>
-        </div>
+        <p class="helper-note" id="customTermsStatus"></p>
       </div>
-    </section>
-
-    <!-- Right Column: Agent Console & Live Protocol Trace -->
-    <section class="panel trace-panel" aria-label="Agent Chat and Protocol Trace">
-      <div class="panel-header">
-        <div class="tab-group" role="tablist">
-          <button type="button" class="tab-btn active" id="tabConsole" role="tab" aria-selected="true">
-            Agent Console
-          </button>
-          <button type="button" class="tab-btn" id="tabTrace" role="tab" aria-selected="false">
-            Spec 0.3 Trace (<span id="traceCount">0</span>)
-          </button>
-        </div>
-        <span class="doc-meta" id="webmcpStatusLabel">WebMCP: checking…</span>
-      </div>
-
-      <div class="panel-body console-wrap" id="viewConsole">
-        <div class="sample-queries" id="sampleQueries"></div>
-        <div class="chat-feed" id="chatFeed"></div>
-        <form class="chat-form" id="chatForm">
-          <input
-            type="text"
-            class="text-input"
-            id="chatInput"
-            placeholder="Ask accord_guardian (e.g. Audit terms, Negotiate redlines, Sign accord)..."
-            autocomplete="off"
-          />
-          <button type="submit" class="btn btn-primary">Send</button>
-        </form>
-      </div>
-
-      <div class="panel-body hidden" id="viewTrace">
-        <div class="trace-list" id="traceList"></div>
-      </div>
-    </section>
+    </article>
   </main>
 
-  <!-- Modal Overlay Container -->
+  <!-- Minimal Floating Command Pill -->
+  <div class="dock-wrap">
+    <div class="agent-toast hidden" id="agentToast" role="status" aria-live="polite">
+      <div class="toast-head">
+        <span class="toast-label">accord_guardian</span>
+        <button type="button" class="inline-link" id="btnCloseToast" aria-label="Dismiss message">Dismiss</button>
+      </div>
+      <p class="toast-body" id="agentToastBody"></p>
+    </div>
+
+    <form class="command-pill" id="chatForm">
+      <input
+        type="text"
+        class="pill-input"
+        id="chatInput"
+        placeholder="Ask your agent anything about these terms…"
+        autocomplete="off"
+      />
+      <button type="submit" class="pill-ask">Ask</button>
+      <span class="pill-divider" aria-hidden="true"></span>
+      <button type="button" class="pill-trace" id="btnOpenTrace">
+        Trace (<span id="traceCount">0</span>)
+      </button>
+    </form>
+  </div>
+
+  <!-- Clean Editorial Modal -->
   <div class="modal-backdrop hidden" id="modalBackdrop" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
-    <div class="modal-card">
+    <div class="modal-sheet">
       <div class="modal-header">
         <h2 class="modal-title" id="modalTitle">Modal</h2>
-        <button type="button" class="btn btn-ghost btn-sm" id="modalCloseBtn" aria-label="Close modal">✕</button>
+        <button type="button" class="close-btn" id="modalCloseBtn" aria-label="Close">✕</button>
       </div>
       <div class="modal-body" id="modalBody"></div>
       <div class="modal-footer" id="modalFooter"></div>
@@ -174,7 +137,5 @@
   </div>
 
   <script type="module" src="./js/ui.js"></script>
-  <script src="./accord-widget.js" defer data-manifest="./agent-manifest.json"></script>
 </body>
 </html>
-
