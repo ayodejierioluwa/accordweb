@@ -118,7 +118,7 @@ code, .mono {
   display: grid;
   grid-template-columns: 1.25fr 1fr 1.05fr;
   gap: 16px;
-  padding: 16px 20px 64px;
+  padding: 16px 20px 72px;
   max-width: 1720px;
   margin: 0 auto;
   align-items: start;
@@ -137,7 +137,7 @@ code, .mono {
   overflow: hidden;
   display: flex;
   flex-direction: column;
-  max-height: calc(100vh - 110px);
+  max-height: calc(100vh - 152px);
 }
 
 @media (max-width: 1180px) {
@@ -677,3 +677,4 @@ code, .mono {
   color: var(--text-dim);
   margin-bottom: 3px;
 }
+
