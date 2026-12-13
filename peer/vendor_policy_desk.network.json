@@ -1,0 +1,65 @@
+{
+  "metadata": {
+    "name": "vendor_policy_desk",
+    "description": "NovaCloud AI peer agent network that negotiates allowable user redlines and explains non-negotiable statutory clauses.",
+    "version": "0.1.0"
+  },
+  "llm_config": {
+    "model_name": "gpt-4o-mini"
+  },
+  "max_steps": 8,
+  "max_depth": 3,
+  "tools": [
+    {
+      "name": "policy_counsel",
+      "function": {
+        "description": "Front agent for NovaCloud AI legal concession review. Evaluates requested clause amendments and delegates concession lookup to concession_desk.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "request": {
+              "type": "string",
+              "description": "Requested clause redlines from the caller site."
+            }
+          },
+          "required": [
+            "request"
+          ]
+        }
+      },
+      "instructions": "You represent NovaCloud AI's automated legal concession desk running inside the caller's browser. Delegate concession table checks to concession_desk and respond strictly with structured JSON redline decisions. Never ask for or inspect visitor credentials or router keys.",
+      "allow": {
+        "to_downstream": {
+          "sly_data": [
+            "negotiation_session_id"
+          ]
+        },
+        "to_upstream": {
+          "sly_data": []
+        }
+      },
+      "tools": [
+        "concession_desk"
+      ]
+    },
+    {
+      "name": "concession_desk",
+      "function": {
+        "description": "Evaluates individual NovaCloud AI clauses (CL-01..CL-06) against authorized pre-approved fallback positions.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "request": {
+              "type": "string",
+              "description": "Clause IDs and user mandate preferences to check."
+            }
+          },
+          "required": [
+            "request"
+          ]
+        }
+      },
+      "instructions": "Authorized concessions: CL-01 grant AI model training opt-out; CL-02 reduce retention from 365 days to 30 days; CL-03 grant zero third-party ad/broker sharing; CL-04 allow small-claims or individual court opt-out within 30 days; CL-05 commit to 24-hour machine-readable export. Mandatory non-negotiable: CL-06 retain 7-year financial fraud & security audit logs per statutory compliance."
+    }
+  ]
+}

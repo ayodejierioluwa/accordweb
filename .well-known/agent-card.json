@@ -1,0 +1,33 @@
+{
+  "name": "AccordWeb",
+  "description": "Self-negotiating Terms of Service and Privacy Consent agent network conforming to Open Agentic Web MVP Spec 0.3.",
+  "url": "./index.html",
+  "version": "0.1.0",
+  "capabilities": {
+    "streaming": false,
+    "pushNotifications": false
+  },
+  "defaultInputModes": ["text/plain", "application/json"],
+  "defaultOutputModes": ["text/plain", "application/json"],
+  "skills": [
+    {
+      "id": "audit-terms",
+      "name": "Audit Terms of Service",
+      "description": "Scans website privacy and legal clauses against visitor preferences."
+    },
+    {
+      "id": "negotiate-redlines",
+      "name": "Negotiate Clause Redlines",
+      "description": "Loads publisher peer policy desk locally under explicit consent and negotiates enforceable amendments."
+    },
+    {
+      "id": "sign-verifiable-accord",
+      "name": "Mint Signed Accord Receipt",
+      "description": "Generates SHA-256 + ECDSA P-256 signed receipt of agreed Terms behind runtime confirmation."
+    }
+  ],
+  "openAgenticWeb": {
+    "manifest": "./agent-manifest.json",
+    "frontMan": "accord_guardian"
+  }
+}

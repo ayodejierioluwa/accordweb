@@ -1,0 +1,87 @@
+{
+  "spec_profile": "worldwide-agentic-web/mvp-0.3",
+  "brand": "AccordWeb — Self-Negotiating Terms & Privacy Layer",
+  "networks": [
+    {
+      "name": "accord_guardian",
+      "front_man": "accord_guardian",
+      "hocon": "./accord_guardian.network.json",
+      "description": "Audits website Terms of Service against your personal privacy rules, loads vendor peer agent networks locally behind explicit consent, negotiates clause redlines, and mints a Web Crypto Verifiable Accord Receipt.",
+      "tags": [
+        "agentic-web",
+        "privacy",
+        "terms-of-service",
+        "consent",
+        "verifiable-receipt"
+      ],
+      "sample_queries": [
+        "Audit NovaCloud AI Terms against my privacy mandate",
+        "Negotiate my redlines with NovaCloud's peer policy desk",
+        "Sign my Verifiable Accord Receipt",
+        "Show what private sly_data fields stay hidden from peers"
+      ]
+    }
+  ],
+  "llm_router": {
+    "base_url": "https://api.otari.ai/api/v1",
+    "default_model": "otari-chat",
+    "mock": false,
+    "direct_byok": true,
+    "local_engine_fallback": true
+  },
+  "allowed_peers": [
+    "https://ayodejierioluwa.github.io",
+    "http://127.0.0.1",
+    "http://localhost"
+  ],
+  "peer_policy": {
+    "mode": "closed",
+    "deny_origins": [
+      "https://untrusted-broker.invalid",
+      "http://evil.example"
+    ],
+    "note": "Loads same-origin peer bundles or HTTPS/loopback origins explicitly listed in allowed_peers, strictly after visitor consent."
+  },
+  "linking": {
+    "protocol": "nsdeploy-link/v1",
+    "exports": [
+      {
+        "network": "accord_guardian",
+        "front_man": "accord_guardian",
+        "aliases": [
+          "accord_guardian",
+          "accordweb"
+        ],
+        "url": "./accord_guardian"
+      }
+    ],
+    "imports": [
+      {
+        "alias": "vendor_policy_desk",
+        "url": "./peer/vendor_policy_desk"
+      }
+    ],
+    "link_updates": {
+      "mode": "browser-local"
+    }
+  },
+  "deployment": {
+    "mode": "static",
+    "self_contained_runtime": true,
+    "browser_mock": false,
+    "direct_byok": true,
+    "local_engine_fallback": true,
+    "direct_mcp_requires_cors": true
+  },
+  "actions": {
+    "version": 1,
+    "module": "./site-actions.js",
+    "agentTools": [
+      "get_policy_state",
+      "record_audit",
+      "apply_redline",
+      "sign_accord",
+      "verify_receipt"
+    ]
+  }
+}

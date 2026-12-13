@@ -1,0 +1,40 @@
+# Neuro SAN HOCON Representation for peer/vendor_policy_desk (MVP Spec 0.3)
+
+{
+  "metadata": {
+    "name": "vendor_policy_desk",
+    "description": "NovaCloud AI peer agent network evaluating pre-approved legal fallback clauses.",
+    "version": "0.1.0"
+  },
+  "max_steps": 8,
+  "max_depth": 3,
+  "tools": [
+    {
+      "name": "policy_counsel",
+      "function": {
+        "description": "Front agent for NovaCloud AI concession review.",
+        "parameters": {
+          "type": "object",
+          "properties": { "request": { "type": "string" } },
+          "required": ["request"]
+        }
+      },
+      "allow": {
+        "to_downstream": { "sly_data": ["negotiation_session_id"] },
+        "to_upstream": { "sly_data": [] }
+      },
+      "tools": ["concession_desk"]
+    },
+    {
+      "name": "concession_desk",
+      "function": {
+        "description": "Authorized clause fallback evaluator (CL-01..CL-06).",
+        "parameters": {
+          "type": "object",
+          "properties": { "request": { "type": "string" } },
+          "required": ["request"]
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,28 @@
+{
+  "spec_profile": "worldwide-agentic-web/mvp-0.3",
+  "brand": "NovaCloud AI — Automated Legal Concession Desk (Peer Site)",
+  "networks": [
+    {
+      "name": "vendor_policy_desk",
+      "front_man": "policy_counsel",
+      "hocon": "./vendor_policy_desk.network.json",
+      "description": "Publisher-owned legal negotiation desk evaluating user privacy redlines against NovaCloud AI's statutory and configurable policy bounds.",
+      "tags": [
+        "peer-agent",
+        "legal-policy",
+        "negotiation"
+      ],
+      "sample_queries": [
+        "Evaluate redlines for AI training opt-out, 30-day retention, and arbitration opt-out."
+      ]
+    }
+  ],
+  "peer_policy": {
+    "mode": "closed",
+    "note": "Read-only peer legal evaluation loaded locally inside caller browser."
+  },
+  "deployment": {
+    "mode": "static",
+    "self_contained_runtime": true
+  }
+}

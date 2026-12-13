@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "networks": {
+    "accord_guardian": {
+      "vendor_policy_desk": "./peer/vendor_policy_desk"
+    }
+  }
+}
