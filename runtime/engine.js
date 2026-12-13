@@ -591,15 +591,84 @@ export class AgenticWebRuntime {
     };
   }
 
+  async callByokQa(question, stateSnap) {
+    const endpoint = `${this.byokConfig.baseUrl.replace(/\/+$/, "")}/chat/completions`;
+    const clauseContext = stateSnap.clauses
+      .map((c) => `${c.id} (${c.title}, status=${c.status}, negotiable=${c.negotiable}): ${c.status === "agreed" && c.agreedAmendment ? c.agreedAmendment : c.originalText}`)
+      .join("\n");
+    const res = await this.fetcher(endpoint, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${this.byokConfig.apiKey}`,
+      },
+      body: JSON.stringify({
+        model: this.byokConfig.model,
+        temperature: 0.1,
+        messages: [
+          {
+            role: "system",
+            content: "Answer concisely using only the provided Terms clauses and current negotiation statuses. Cite the clause ID.",
+          },
+          { role: "user", content: `Clauses:\n${clauseContext}\n\nQuestion: ${question}` },
+        ],
+      }),
+    });
+    if (!res.ok) {
+      throw new Error(`BYOK router HTTP ${res.status}: check router URL, model, or key.`);
+    }
+    const data = await res.json();
+    return data?.choices?.[0]?.message?.content?.trim() || null;
+  }
+
+  answerClauseQuestion(question, stateSnap) {
+    const q = question.toLowerCase();
+    const matchers = [
+      { re: /\b(train|ai\b|model|fine[- ]?tun|prompt|dataset)/i, cat: "ai_training", id: "CL-01" },
+      { re: /\b(delet|retain|retention|backup|archive|365|30[- ]?day|purge|erase)/i, cat: "retention", id: "CL-02" },
+      { re: /\b(share|sharing|sell|resale|broker|affiliate|advertis|third[- ]?part|monetiz)/i, cat: "third_party_sharing", id: "CL-03" },
+      { re: /\b(arbitrat|sue|court|dispute|lawsuit|small[- ]?claims|waive)/i, cat: "disputes", id: "CL-04" },
+      { re: /\b(export|portab|download|csv|json|24[- ]?hour|45)/i, cat: "portability", id: "CL-05" },
+      { re: /\b(fraud|security|audit log|statutory|compliance|7[- ]?year|clause 6|cl-06|unchanged|not.*amend|didn't.*change)/i, cat: "security_compliance", id: "CL-06" },
+    ];
+
+    const hit = matchers.find((m) => m.re.test(q));
+    const clause = hit
+      ? stateSnap.clauses.find((c) => c.category === hit.cat || c.id === hit.id)
+      : stateSnap.clauses.find((c) => q.includes(c.id.toLowerCase()));
+
+    if (clause) {
+      if (clause.status === "agreed" && clause.agreedAmendment) {
+        return `${clause.id} (${clause.title}) [AMENDED]: ${clause.agreedAmendment} (${clause.negotiatedRationale})`;
+      }
+      if (!clause.negotiable) {
+        return `${clause.id} (${clause.title}) [STATUTORY]: ${clause.originalText} — ${clause.negotiatedRationale}`;
+      }
+      const nextHint =
+        clause.status === "conflict"
+          ? "Currently flagged as a conflict with your privacy rules — click 'Negotiate Redlines' to request an amendment."
+          : "Click 'Review Terms' and 'Negotiate Redlines' to apply your privacy amendment.";
+      return `${clause.id} (${clause.title}) [${clause.status.toUpperCase()}]: ${clause.originalText} ${nextHint}`;
+    }
+
+    const agreed = stateSnap.clauses.filter((c) => c.status === "agreed").length;
+    const conflicts = stateSnap.clauses.filter((c) => c.status === "conflict").length;
+    const receiptNote = stateSnap.summary.hasSignedReceipt
+      ? `Signed receipt ${stateSnap.summary.activeReceiptId} is active.`
+      : "No signed receipt yet.";
+    return `${stateSnap.siteName} has ${stateSnap.clauses.length} clauses (${agreed} amended, ${conflicts} open conflicts). ${receiptNote} Ask about AI training, deletion/retention, data sharing, arbitration, export speed, or Clause 6.`;
+  }
+
   async runPrompt(userText) {
+    if (!this.network) await this.initialize();
     const q = String(userText || "").trim();
-    if (/sign|receipt|lock|finalize|accord/i.test(q)) {
+    if (/\b(sign|mint|lock|finalize)\b.*\b(accord|receipt)\b|^sign\b/i.test(q)) {
       return this.runSignWorkflow();
     }
-    if (/negotiate|redline|peer|concession/i.test(q)) {
+    if (/\b(negotiate|redline|concession)\b/i.test(q)) {
       return this.runNegotiateWorkflow();
     }
-    if (/sly_data|privacy|secret|withheld|hidden/i.test(q)) {
+    if (/\b(sly_data|withheld|hidden|secret|strip)\b/i.test(q)) {
       const front = this.validation.agents.get(this.validation.frontMan);
       const allowed = front?.allow?.to_downstream?.sly_data || [];
       const { forwarded, stripped } = filterSlyData(this.state.privateContext, allowed);
@@ -612,6 +681,22 @@ export class AgenticWebRuntime {
         reply: `Private context policy (deny-by-default): peer sites receive ONLY [${Object.keys(forwarded).join(", ")}]. Stripped & withheld: [${stripped.join(", ")}].`,
       };
     }
-    return this.runAuditWorkflow();
+    if (/^(audit|review)\b|\b(audit|scan|review)\b.*\b(term|clause|policy)\b/i.test(q)) {
+      return this.runAuditWorkflow();
+    }
+
+    const snap = (await this.invokeSiteAction("website_get_policy_state", {})).result;
+    this.emitTrace("agent_step", {
+      network: "accord_guardian",
+      agent: "accord_guardian -> clause_auditor",
+      task: `Answer clause question: ${q.slice(0, 80)}`,
+    });
+
+    if (this.byokConfig.enabled && this.byokConfig.apiKey) {
+      const byokAnswer = await this.callByokQa(q, snap);
+      if (byokAnswer) return { reply: byokAnswer };
+    }
+
+    return { reply: this.answerClauseQuestion(q, snap) };
   }
 }

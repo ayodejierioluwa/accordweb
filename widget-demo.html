@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta
+    http-equiv="Content-Security-Policy"
+    content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https: http://127.0.0.1:* http://localhost:*; object-src 'none'; base-uri 'self';"
+  />
+  <title>NovaCloud AI Signup — Embedded AccordWeb Widget Demo</title>
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="./index.html">
+        <span class="brand-mark" aria-hidden="true">§</span>
+        <span class="brand-name">NovaCloud AI · Partner Embed Demo</span>
+      </a>
+      <nav class="topbar-nav">
+        <a class="nav-btn" href="./index.html" style="text-decoration: none;">← Back to AccordWeb</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="page">
+    <article class="sheet">
+      <header class="doc-header">
+        <p class="doc-eyebrow">THIRD-PARTY SITE EXAMPLE · 1-LINE EMBED</p>
+        <h1 class="doc-title">Create Your NovaCloud Account</h1>
+        <p class="doc-sub">
+          This sample page shows how any existing SaaS signup or checkout page can drop in <code>accord-widget.js</code> with one <code>&lt;script&gt;</code> tag — zero framework dependencies and isolated Shadow DOM styling.
+        </p>
+      </header>
+
+      <section class="paste-form">
+        <label class="field-label" for="demoEmail">Work Email</label>
+        <input id="demoEmail" class="text-input" type="email" value="developer@example.org" readonly />
+
+        <label class="field-label">Embedded Script Tag</label>
+        <div class="kv-row">
+          <div class="mono">&lt;script src="./accord-widget.js" defer data-manifest="./agent-manifest.json"&gt;&lt;/script&gt;</div>
+        </div>
+
+        <p class="helper-note">
+          Click the <strong>Negotiate Terms (Agentic)</strong> badge in the bottom-left corner to inspect the discovered Open Agentic Web manifest and exposed site tools from inside this page.
+        </p>
+      </section>
+    </article>
+  </main>
+
+  <script src="./accord-widget.js" defer data-manifest="./agent-manifest.json"></script>
+</body>
+</html>

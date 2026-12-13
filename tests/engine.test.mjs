@@ -146,3 +146,32 @@ test("enforces exact peer network match, cycle detection, and execution budgets"
     /no exact match/,
   );
 });
+
+test("answers specific clause questions grounded in pre- and post-negotiation state", async () => {
+  const state = new AccordState();
+  const runtime = new AgenticWebRuntime({
+    state,
+    baseUrl: CALLER_BASE,
+    fetcher: createLocalFetcher(),
+    onPeerConsent: async () => true,
+  });
+
+  await runtime.initialize();
+
+  const before = await runtime.runPrompt("What happens when I delete my account?");
+  assert.match(before.reply, /CL-02/);
+  assert.match(before.reply, /365 days/);
+
+  const cl6 = await runtime.runPrompt("Why wasn't clause 6 changed?");
+  assert.match(cl6.reply, /CL-06/);
+  assert.match(cl6.reply, /STATUTORY/);
+
+  await runtime.runAuditWorkflow();
+  await runtime.runNegotiateWorkflow();
+
+  const after = await runtime.runPrompt("What happens when I delete my account?");
+  assert.match(after.reply, /CL-02/);
+  assert.match(after.reply, /AMENDED/);
+  assert.match(after.reply, /30 calendar days/);
+});
+

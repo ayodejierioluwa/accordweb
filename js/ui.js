@@ -411,11 +411,37 @@ function openSettingsModal(runtime, state, initialTab = "rules") {
 
           const liveWidgetUrl = new URL("./accord-widget.js", window.location.href).href;
           const manifestUrl = new URL("./agent-manifest.json", window.location.href).href;
+          const embedSnippet = `<script src="${liveWidgetUrl}" defer data-manifest="${manifestUrl}"></script>`;
           const embedRow = makeKvRow(
             "Reusable Community Drop-In Script",
-            `<script src="${liveWidgetUrl}" defer data-manifest="${manifestUrl}"></script>`,
+            embedSnippet,
             true,
           );
+
+          const embedActions = document.createElement("div");
+          embedActions.className = "probe-row";
+
+          const btnCopySnippet = document.createElement("button");
+          btnCopySnippet.type = "button";
+          btnCopySnippet.className = "primary-btn btn-secondary";
+          btnCopySnippet.textContent = "Copy Snippet";
+          btnCopySnippet.addEventListener("click", () => {
+            navigator.clipboard?.writeText(embedSnippet).catch(() => {});
+            btnCopySnippet.textContent = "Copied!";
+            setTimeout(() => {
+              btnCopySnippet.textContent = "Copy Snippet";
+            }, 1800);
+          });
+
+          const previewLink = document.createElement("a");
+          previewLink.href = "./widget-demo.html";
+          previewLink.target = "_blank";
+          previewLink.rel = "noopener noreferrer";
+          previewLink.className = "primary-btn btn-secondary";
+          previewLink.style.textDecoration = "none";
+          previewLink.textContent = "Preview Embed Page ↗";
+
+          embedActions.append(btnCopySnippet, previewLink);
 
           const probeResult = document.createElement("div");
           const probeBar = document.createElement("div");
@@ -511,7 +537,7 @@ function openSettingsModal(runtime, state, initialTab = "rules") {
           }
 
           renderTraceList();
-          contentHost.append(linksRow, embedRow, probeBar, probeResult, traceHeader, traceWrap);
+          contentHost.append(linksRow, embedRow, embedActions, probeBar, probeResult, traceHeader, traceWrap);
         }
       };
 
